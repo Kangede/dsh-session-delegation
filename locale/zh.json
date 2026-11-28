@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "会话委派",
+    "description": "让一个会话在指定工作区中新建另一个会话、把任务交给它并跟进回复。新建的会话就是普通会话：出现在侧边栏、拥有自己的会话日志，你也可以打开或继续它。派发的任务以纯任务文本送达，上方显示一行注明发送方会话的文字，点击即可跳到该会话。之后 agent 可以继续派发任务、等待一轮结束、读取该会话的助手回复、在它工作时查看当前进度与工具调用、回看某一轮的完整过程与思考内容、回答它提出的问题、给它改名，或中止正在运行的一轮。新增 session_create、session_delegate、session_wait、session_progress、session_transcript、session_answer、session_list、session_cancel、session_rename 九个工具。审批仍需由用户在该会话中决定。在被委派的子 agent 中不可用，也不能驱动子 agent 会话。关闭该插件只会移除这些工具和那行来源标注，不会改动任何会话及其日志。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

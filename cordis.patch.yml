@@ -1,0 +1,5 @@
+# Adds the session delegation tools to every session of this profile.
+- insert:
+    - id: session-delegation
+      name: '@local/dsh-session-delegation'
+      config: {}

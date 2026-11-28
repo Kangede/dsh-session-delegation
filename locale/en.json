@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Session delegation",
+    "description": "Lets a session create another session in a workspace, hand it tasks, and follow its replies. A created session is an ordinary conversation: it appears in the sidebar, keeps its own log, and you can open or continue it. A delegated task arrives as plain task text; above it the chat shows a line naming the sending session, and clicking that line opens it. The agent can then send further tasks, wait for a turn to stop, read the session's assistant messages, watch what it is doing while it works, replay a turn's interleaved text and tool calls (with the model's reasoning on request), answer a question it asks, rename it, and cancel a running turn. Adds the session_create, session_delegate, session_wait, session_progress, session_transcript, session_answer, session_list, session_cancel, and session_rename tools. An approval still needs the user's decision in that session. Unavailable inside delegated subagents, and it cannot drive a subagent session. Turning the plugin off removes the tools and the attribution line, and leaves every session and its log untouched.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,51 @@
+<svg width="640" height="300" viewBox="0 0 640 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <g stroke="#6366F1" stroke-opacity="0.45">
+    <rect x="48" y="86" width="196" height="128" rx="16" fill="#6366F1" fill-opacity="0.08" stroke-width="1.5"/>
+    <rect x="396" y="28" width="196" height="76" rx="14" fill="#6366F1" fill-opacity="0.08" stroke-width="1.5"/>
+    <rect x="396" y="112" width="196" height="76" rx="14" fill="#6366F1" fill-opacity="0.08" stroke-width="1.5"/>
+    <rect x="396" y="196" width="196" height="76" rx="14" fill="#6366F1" fill-opacity="0.08" stroke-width="1.5"/>
+  </g>
+
+  <g fill="#6366F1" fill-opacity="0.35">
+    <rect x="108" y="116" width="104" height="9" rx="4.5"/>
+    <rect x="108" y="131" width="72" height="9" rx="4.5"/>
+    <rect x="72" y="166" width="140" height="9" rx="4.5"/>
+    <rect x="72" y="181" width="96" height="9" rx="4.5"/>
+    <rect x="448" y="54" width="112" height="9" rx="4.5"/>
+    <rect x="448" y="69" width="76" height="9" rx="4.5"/>
+    <rect x="448" y="138" width="112" height="9" rx="4.5"/>
+    <rect x="448" y="153" width="76" height="9" rx="4.5"/>
+    <rect x="448" y="222" width="112" height="9" rx="4.5"/>
+    <rect x="448" y="237" width="76" height="9" rx="4.5"/>
+  </g>
+
+  <circle cx="84" cy="126" r="14" fill="url(#dsh_session_delegation_preview_hub)"/>
+  <circle cx="426" cy="66" r="10" fill="url(#dsh_session_delegation_preview_worker)"/>
+  <circle cx="426" cy="150" r="10" fill="url(#dsh_session_delegation_preview_worker)"/>
+  <circle cx="426" cy="234" r="10" fill="url(#dsh_session_delegation_preview_worker)"/>
+
+  <g stroke="#4F6BEA" stroke-opacity="0.7" stroke-width="2" stroke-linecap="round">
+    <path d="M244 150C300 150 310 66 382 66"/>
+    <path d="M244 150C300 150 310 150 382 150"/>
+    <path d="M244 150C300 150 310 234 382 234"/>
+  </g>
+  <g fill="#4F6BEA" fill-opacity="0.7">
+    <path d="M390 66l-10 -5v10z"/>
+    <path d="M390 150l-10 -5v10z"/>
+    <path d="M390 234l-10 -5v10z"/>
+  </g>
+
+  <path d="M396 240C350 268 290 258 248 212" stroke="#4F6BEA" stroke-opacity="0.6" stroke-width="2" stroke-dasharray="6 5" stroke-linecap="round"/>
+  <path d="M248 212l10 -5v10z" fill="#4F6BEA" fill-opacity="0.6"/>
+
+  <defs>
+    <linearGradient id="dsh_session_delegation_preview_hub" x1="84" y1="112" x2="84" y2="140" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#69B9FF"/>
+      <stop offset="1" stop-color="#324DE2"/>
+    </linearGradient>
+    <linearGradient id="dsh_session_delegation_preview_worker" x1="426" y1="26" x2="426" y2="66" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#45E7A4"/>
+      <stop offset="1" stop-color="#05909D"/>
+    </linearGradient>
+  </defs>
+</svg>

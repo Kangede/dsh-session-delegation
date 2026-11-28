@@ -1,0 +1,20 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M18 14.4V19.8M10.8 21.6V19.8H25.2V21.6" stroke="url(#dsh_session_delegation_link)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="18" cy="10.2" r="4.2" fill="url(#dsh_session_delegation_hub)"/>
+  <circle cx="10.8" cy="25.8" r="4.2" fill="url(#dsh_session_delegation_worker)"/>
+  <circle cx="25.2" cy="25.8" r="4.2" fill="url(#dsh_session_delegation_worker)"/>
+  <defs>
+    <linearGradient id="dsh_session_delegation_hub" x1="18" y1="6" x2="18" y2="14.4" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#69B9FF"/>
+      <stop offset="1" stop-color="#324DE2"/>
+    </linearGradient>
+    <linearGradient id="dsh_session_delegation_worker" x1="18" y1="21.6" x2="18" y2="30" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#45E7A4"/>
+      <stop offset="1" stop-color="#05909D"/>
+    </linearGradient>
+    <linearGradient id="dsh_session_delegation_link" x1="18" y1="14.4" x2="18" y2="21.6" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#69B9FF"/>
+      <stop offset="1" stop-color="#324DE2"/>
+    </linearGradient>
+  </defs>
+</svg>
