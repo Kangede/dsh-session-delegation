@@ -80,6 +80,10 @@ const TRANSCRIPT_PAGE_MESSAGES = 100_000
 /** How long a failed UI answer path leaves the question open for the coordinator. */
 const QUESTION_GRACE_MS = 120_000
 
+/** How long one steering delivery waits for the session's current step to settle. */
+const STEER_QUIET_MS = 120_000
+
+
 const SESSION_ERROR_CODES = [
   'invalid_request', 'path_not_found', 'session_not_found', 'session_busy',
   'subagent_session', 'internal_error',
@@ -699,7 +703,11 @@ function delegationSource(caller, callerTitle) {
  * @param mode - queue after the current turn, or steer the running turn.
  * @param signal - caller cancellation before admission.
  */
-async function deliverTask(ctx, sessionId, text, mode, caller, signal) {
+async function deliverTask(ctx, state, sessionId, text, mode, caller, signal) {
+  signal?.throwIfAborted()
+  // Steering waits for the session's current step to settle: a running tool call
+  // keeps its result, and a streaming reply finishes before the message lands.
+  const quiet = mode === 'steer' ? await awaitQuietStep(ctx, state, sessionId, signal) : 'closed'
   signal?.throwIfAborted()
   const resolved = await ctx.sessionController.resolveAgent(sessionId)
   if (resolved.error !== undefined) throw resolved.error
@@ -710,9 +718,67 @@ async function deliverTask(ctx, sessionId, text, mode, caller, signal) {
     content: [{ type: 'text', text }],
     source: delegationSource(caller, titleOf(ctx, caller.session)),
   }))
-  if (mode === 'steer') agent.steer(message)
-  else agent.followup(message)
+  let delivery
+  if (mode === 'steer' && quiet !== 'idle') {
+    agent.steer(message)
+    delivery = 'next-step'
+  } else {
+    agent.followup(message)
+    delivery = mode === 'steer' ? 'new-turn' : 'next-turn'
+  }
   await ctx.get('sessions')?.flush(agent.session)
+  return delivery
+}
+
+/**
+ * Wait until one session's current step has settled, so a steering message is
+ * spliced in after its tool calls and its streamed reply rather than during them.
+ * The wait is event driven: it resumes on the step's `step/end`, not on a timer.
+ * @param state - per-plugin routing state carrying the step map and waiters.
+ * @returns `idle` when the session stopped, `closed` at a step boundary, or
+ *   `timeout` when the step outlasted the quiet budget.
+ */
+async function awaitQuietStep(ctx, state, sessionId, signal) {
+  signal?.throwIfAborted()
+  const current = await ctx.sessionController.state({ sessionId }, signal)
+  if (!current.running) return 'idle'
+  if (state.steps.get(sessionId) !== 'open') return 'closed'
+  let release
+  const settled = new Promise((resolve) => { release = resolve })
+  const waiters = state.stepWaiters.get(sessionId) ?? new Set()
+  waiters.add(release)
+  state.stepWaiters.set(sessionId, waiters)
+  const abort = () => { release() }
+  signal?.addEventListener('abort', abort, { once: true })
+  let timer
+  try {
+    await Promise.race([
+      settled,
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, STEER_QUIET_MS)
+        timer.unref?.()
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', abort)
+    const pending = state.stepWaiters.get(sessionId)
+    if (pending !== undefined) {
+      pending.delete(release)
+      if (pending.size === 0) state.stepWaiters.delete(sessionId)
+    }
+  }
+  signal?.throwIfAborted()
+  const after = await ctx.sessionController.state({ sessionId }, signal)
+  return after.running ? 'closed' : 'idle'
+}
+
+/** Wake every steering wait of one session after its step settled. */
+function notifyStep(state, sessionId) {
+  const waiters = state.stepWaiters.get(sessionId)
+  if (waiters === undefined) return
+  state.stepWaiters.delete(sessionId)
+  for (const release of waiters) release()
 }
 
 /** Extract assistant text from one message's content blocks. */
@@ -1270,7 +1336,7 @@ function renderSession(_args, value) {
   if (value.agentPreset !== undefined) lines.push(`preset: ${value.agentPreset}`)
   if (value.delivery !== undefined) {
     lines.push(`delivery: ${value.delivery === 'next-step'
-      ? 'steered into the running turn at its next step boundary'
+      ? 'steered into the running turn after its current step settled'
       : value.delivery === 'new-turn' ? 'the session was idle, so this starts a new turn'
         : 'queued for the turn after the current one'}`)
   }
@@ -1496,7 +1562,19 @@ export function apply(ctx, config) {
     parked: new Map(),
     parkWaiters: new Map(),
     graceMs: questionGraceMs,
+    steps: new Map(),
+    stepWaiters: new Map(),
   }
+
+  // Track step boundaries so steering can wait for the current step — its tool
+  // calls and its streamed reply — to settle before the message is spliced in.
+  ctx.on('session/event', (session, event) => {
+    if (event?.type === 'step/start') state.steps.set(session.id, 'open')
+    else if (event?.type === 'step/end' || event?.type === 'turn/end') {
+      state.steps.set(session.id, 'closed')
+      notifyStep(state, session.id)
+    }
+  })
 
   // Run before the shipped answerers so a delegated session's question can be
   // answered by the coordinator; the user's own card still opens and wins
@@ -1609,17 +1687,18 @@ export function apply(ctx, config) {
           return failure(ctx, exec, error, sessionId)
         }
       }
+      let delivery = 'next-turn'
       try {
-        await deliverTask(ctx, sessionId, task, 'queue', agent, exec.signal)
+        delivery = await deliverTask(ctx, state, sessionId, task, 'queue', agent, exec.signal)
       } catch (error) {
         const rejected = failure(ctx, exec, error, sessionId)
         return { ...rejected, message: `${rejected.message} (session ${sessionId} was created)` }
       }
       try {
         if (waitSeconds > 0) {
-          return { ...base, ...(await awaitStop(ctx, state, sessionId, -1, waitSeconds, DEFAULT_MAX_MESSAGES, exec.signal)) }
+          return { delivery, ...base, ...(await awaitStop(ctx, state, sessionId, -1, waitSeconds, DEFAULT_MAX_MESSAGES, exec.signal)) }
         }
-        return { ...base, ...(await sampleState(ctx, sessionId, exec.signal)), output: [] }
+        return { delivery, ...base, ...(await sampleState(ctx, sessionId, exec.signal)), output: [] }
       } catch (error) {
         return failure(ctx, exec, error, sessionId)
       }
@@ -1659,23 +1738,14 @@ export function apply(ctx, config) {
       const workspace = workspaceOfSession(ctx, sessionId)
       const targetCwd = ctx.get('sessions')?.get(sessionId)?.header.cwd
       const mode = args.mode === 'steer' ? 'steer' : 'queue'
-      // Report where the message lands: steering only reaches the running turn
-      // while that turn is still executing.
-      let running = false
-      try {
-        running = (await ctx.sessionController.state({ sessionId }, exec.signal)).running
-      } catch {
-        running = false
-      }
-      const delivery = mode === 'queue' ? 'next-turn' : running ? 'next-step' : 'new-turn'
       const base = {
         sessionId,
-        delivery,
         ...(targetCwd === undefined ? {} : { cwd: targetCwd }),
         ...(workspace === undefined ? {} : workspaceFields(workspace)),
       }
+      let delivery
       try {
-        await deliverTask(ctx, sessionId, task, mode, agent, exec.signal)
+        delivery = await deliverTask(ctx, state, sessionId, task, mode, agent, exec.signal)
       } catch (error) {
         return failure(ctx, exec, error, sessionId)
       }
@@ -1683,9 +1753,9 @@ export function apply(ctx, config) {
       try {
         if (waitSeconds > 0) {
           const afterSeq = clampInteger(args.afterSeq, -1, -1, Number.MAX_SAFE_INTEGER)
-          return { ...base, ...(await awaitStop(ctx, state, sessionId, afterSeq, waitSeconds, DEFAULT_MAX_MESSAGES, exec.signal)) }
+          return { delivery, ...base, ...(await awaitStop(ctx, state, sessionId, afterSeq, waitSeconds, DEFAULT_MAX_MESSAGES, exec.signal)) }
         }
-        return { ...base, ...(await sampleState(ctx, sessionId, exec.signal)), output: [] }
+        return { delivery, ...base, ...(await sampleState(ctx, sessionId, exec.signal)), output: [] }
       } catch (error) {
         return failure(ctx, exec, error, sessionId)
       }
