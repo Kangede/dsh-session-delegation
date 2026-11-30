@@ -832,49 +832,6 @@ check('plugin declares injected services', Array.isArray(plugin.inject) && plugi
     String(failure))
 }
 
-// ---- steering waits for the current step to settle ----------------------
-{
-  const { ctx, registered, listeners, delivered, addLiveSession } = makeContext({ running: true })
-  plugin.apply(ctx, {})
-  const create = tool('session_create', registered)
-  const created = await create.execute({}, makeExec(caller))
-  addLiveSession(created.sessionId, 'C:\\proj')
-  const emit = listeners.get('session/event')
-  check('steer: tracks step boundaries', emit !== undefined)
-  emit({ id: created.sessionId }, { type: 'step/start' })
-
-  const delegate = tool('session_delegate', registered)
-  const pending = delegate.execute({ sessionId: created.sessionId, task: 'Late.', mode: 'steer' }, makeExec(caller))
-  await new Promise(resolve => setTimeout(resolve, 300))
-  check('steer: waits while the step is still open', delivered.length === 0, String(delivered.length))
-
-  emit({ id: created.sessionId }, { type: 'step/end' })
-  const value = await pending
-  validate('session_delegate(steer after step)', delegate, value)
-  check('steer: delivers once the step settled', delivered.length === 1 && delivered[0].mode === 'steer')
-  check('steer: reports the step delivery', value.delivery === 'next-step', JSON.stringify(value.delivery))
-}
-
-{
-  // A session that stopped while waiting gets an ordinary new turn.
-  const { ctx, registered, listeners, delivered, addLiveSession } = makeContext({ running: true })
-  plugin.apply(ctx, {})
-  const create = tool('session_create', registered)
-  const created = await create.execute({}, makeExec(caller))
-  addLiveSession(created.sessionId, 'C:\\proj')
-  const emit = listeners.get('session/event')
-  emit({ id: created.sessionId }, { type: 'step/start' })
-  const delegate = tool('session_delegate', registered)
-  const pending = delegate.execute({ sessionId: created.sessionId, task: 'Late.', mode: 'steer' }, makeExec(caller))
-  await new Promise(resolve => setTimeout(resolve, 150))
-  ctx.sessionController.state = async () => ({ cursor: 12, active: true, running: false, queue: null, pendingInput: [] })
-  emit({ id: created.sessionId }, { type: 'step/end' })
-  const value = await pending
-  validate('session_delegate(steer idle)', delegate, value)
-  check('steer: an idle session starts a new turn', delivered.length === 1 && delivered[0].mode === 'queue' && value.delivery === 'new-turn',
-    JSON.stringify({ delivery: value.delivery }))
-}
-
 // ---- a blocking question without interception ---------------------------
 {
   const eventRecords = [
@@ -882,7 +839,7 @@ check('plugin declares injected services', Array.isArray(plugin.inject) && plugi
   ]
   const { ctx, registered, listeners } = makeContext({ eventRecords })
   plugin.apply(ctx, {})
-  check('questions: interception is off by default', listeners.has('user-questions/request') === false)
+  check('questions: interception is off by default', listeners.size === 0)
   const progress = tool('session_progress', registered)
   const value = await progress.execute({ sessionId: 'session-worker' }, makeExec(caller))
   validate('session_progress(blocking question)', progress, value)

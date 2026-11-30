@@ -5,7 +5,7 @@ Adds nine tools that let one session start and drive other sessions:
 | Tool | What it does |
 |---|---|
 | `session_create` | Creates a session in a workspace (or a directory, which becomes a workspace) and optionally sends it a first task. Returns the `sessionId`. |
-| `session_delegate` | Sends a task to an existing session: `queue` after its current turn, or `steer` at the next step boundary of the running turn. |
+| `session_delegate` | Sends a task to an existing session: `queue` after its current turn, or `steer` into the running turn. |
 | `session_wait` | Waits until a session stops working or needs input, and returns its assistant messages from a cursor. |
 | `session_progress` | Reads what a session is doing right now without waiting: state, turn and step, queued tasks, recent committed activity, and any question or approval it is blocked by. |
 | `session_transcript` | Reads the committed transcript of one turn or the last few turns, including the text written between tool calls and, on request, the model's reasoning blocks. |
@@ -94,8 +94,6 @@ It prints one line per check and ends with `ALL CHECKS PASSED`.
 ## Limitations
 
 - A `steer` delivery enters the target's running turn and Chat renders it as a steering row, which keeps its untouched official DOM: those messages carry no attribution line. Use `queue` when the attribution matters.
-
-- A `steer` waits for the session's current step to settle before it is spliced in: a running tool call finishes and keeps its result, and a streaming reply is written to the end before the message arrives. The plugin tracks `step/start` and `step/end` and resumes on that event, not on a timer, so the message lands in the millisecond after the step closes. The result reports `delivery` — `next-step` (steered into the running turn), `new-turn` (the session had gone idle), or `next-turn` (queued) — so the caller knows where the message landed. If a step runs longer than two minutes, the message is spliced in anyway rather than waiting forever.
 - `session_progress` reads only committed events: a step's streaming text is not visible until the step ends, but a tool call is visible as soon as it is issued.
 - `session_transcript` reads one turn or a few turns at a time, bounded by `maxRows`; older rows are dropped and flagged. Reading an old turn pages from the session log, so very long sessions cost more.
 - An approval cannot be granted from another session: report it to the user and let them decide.
